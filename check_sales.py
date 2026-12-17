@@ -72,7 +72,8 @@ def card_text(page, title_start: str) -> tuple[str, str]:
 
 def read_overview() -> dict:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        # Den auf GitHub schon installierten Chrome nutzen (spart Installationszeit)
+        browser = p.chromium.launch(channel="chrome")
         # Englische Oberfläche erzwingen, damit die Überschriften gleich bleiben
         context = browser.new_context(locale="en-US", timezone_id="Europe/Berlin")
         page = context.new_page()
@@ -80,9 +81,18 @@ def read_overview() -> dict:
         try:
             # 1) Einloggen
             page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded")
-            page.locator("input[type='password']").wait_for(timeout=60_000)
-            page.locator("input:not([type='password'])").first.fill(env("CLEA_EMAIL"))
-            page.locator("input[type='password']").fill(env("CLEA_PASSWORD"))
+            pw_field = page.locator("input[type='password']")
+            pw_field.wait_for(timeout=60_000)
+            email_field = page.get_by_role("textbox").first
+            email_field.click()
+            email_field.press_sequentially(env("CLEA_EMAIL"), delay=30)
+            pw_field.click()
+            pw_field.press_sequentially(env("CLEA_PASSWORD"), delay=30)
+            print(
+                "Login-Felder ausgefüllt:",
+                len(email_field.input_value()), "Zeichen E-Mail,",
+                len(pw_field.input_value()), "Zeichen Passwort",
+            )
             page.get_by_role("button", name="Login").click()
             # Die Seite wechselt ohne Neuladen -> bis zu 60 s auf neue Adresse warten
             for _ in range(120):
