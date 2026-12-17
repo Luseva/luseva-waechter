@@ -84,10 +84,13 @@ def read_overview() -> dict:
             page.locator("input:not([type='password'])").first.fill(env("CLEA_EMAIL"))
             page.locator("input[type='password']").fill(env("CLEA_PASSWORD"))
             page.get_by_role("button", name="Login").click()
-            # Die Seite wechselt ohne Neuladen -> nur auf die Adresse achten
-            page.wait_for_function(
-                "() => !location.pathname.startsWith('/login')", timeout=60_000
-            )
+            # Die Seite wechselt ohne Neuladen -> bis zu 60 s auf neue Adresse warten
+            for _ in range(120):
+                if "/login" not in page.url:
+                    break
+                page.wait_for_timeout(500)
+            else:
+                raise RuntimeError("Login bei CLEA hat nicht geklappt (E-Mail/Passwort prüfen)")
 
             # 2) Überblick öffnen und Werte lesen
             page.goto(f"{BASE_URL}/dashboards/overview", wait_until="domcontentloaded")
