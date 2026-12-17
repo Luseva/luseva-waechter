@@ -77,19 +77,31 @@ def read_overview() -> dict:
         context = browser.new_context(locale="en-US", timezone_id="Europe/Berlin")
         page = context.new_page()
 
-        # 1) Einloggen
-        page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded")
-        page.locator("input[type='password']").wait_for(timeout=60_000)
-        page.locator("input:not([type='password'])").first.fill(env("CLEA_EMAIL"))
-        page.locator("input[type='password']").fill(env("CLEA_PASSWORD"))
-        page.get_by_role("button", name="Login").click()
-        page.wait_for_url(lambda url: "/login" not in url, timeout=60_000)
+        try:
+            # 1) Einloggen
+            page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded")
+            page.locator("input[type='password']").wait_for(timeout=60_000)
+            page.locator("input:not([type='password'])").first.fill(env("CLEA_EMAIL"))
+            page.locator("input[type='password']").fill(env("CLEA_PASSWORD"))
+            page.get_by_role("button", name="Login").click()
+            # Die Seite wechselt ohne Neuladen -> nur auf die Adresse achten
+            page.wait_for_function(
+                "() => !location.pathname.startsWith('/login')", timeout=60_000
+            )
 
-        # 2) Überblick öffnen und Werte lesen
-        page.goto(f"{BASE_URL}/dashboards/overview", wait_until="domcontentloaded")
-        sales_title, sales_text = card_text(page, "Sales ·")
-        _, products_text = card_text(page, "Products ·")
-        browser.close()
+            # 2) Überblick öffnen und Werte lesen
+            page.goto(f"{BASE_URL}/dashboards/overview", wait_until="domcontentloaded")
+            sales_title, sales_text = card_text(page, "Sales ·")
+            _, products_text = card_text(page, "Products ·")
+        except Exception:
+            print("Seite beim Fehler:", page.url)
+            try:
+                print(page.locator("body").inner_text()[:800])
+            except Exception:
+                pass
+            raise
+        finally:
+            browser.close()
 
     # "Sales · DEC 2026" -> "DEC 2026"
     month = sales_title.split("·", 1)[1].strip().upper()
