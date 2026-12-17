@@ -31,6 +31,8 @@ jobs:
           restore-keys: stand-
 
       - name: Verkäufe prüfen
+        # Fehler meldet das Skript selbst per Telegram -> keine Fehler-Mails von GitHub
+        continue-on-error: true
         run: python check_sales.py
         env:
           CLEA_EMAIL: ${{ secrets.CLEA_EMAIL }}
