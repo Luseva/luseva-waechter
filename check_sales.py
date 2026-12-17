@@ -85,7 +85,8 @@ def read_overview() -> dict:
             pw_field.wait_for(timeout=60_000)
             email_field = page.get_by_role("textbox").first
             email_field.click()
-            email_field.press_sequentially(env("CLEA_EMAIL"), delay=30)
+            # iPhone schreibt den ersten Buchstaben gern groß -> E-Mail klein schreiben
+            email_field.press_sequentially(env("CLEA_EMAIL").lower(), delay=30)
             pw_field.click()
             pw_field.press_sequentially(env("CLEA_PASSWORD"), delay=30)
             print(
@@ -95,9 +96,14 @@ def read_overview() -> dict:
             )
             page.get_by_role("button", name="Login").click()
             # Die Seite wechselt ohne Neuladen -> bis zu 60 s auf neue Adresse warten
-            for _ in range(120):
+            for i in range(120):
                 if "/login" not in page.url:
                     break
+                if i == 3:
+                    # Fehlermeldung von CLEA (falls vorhanden) ins Protokoll schreiben
+                    print("Login-Seite nach 2 s:", page.locator("body").inner_text()[-300:])
+                if i == 10:
+                    pw_field.press("Enter")  # zweiter Versuch per Enter-Taste
                 page.wait_for_timeout(500)
             else:
                 raise RuntimeError("Login bei CLEA hat nicht geklappt (E-Mail/Passwort prüfen)")
