@@ -1,0 +1,54 @@
+name: LUSEVA Verkaufs-Waechter
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # alle 5 Minuten (GitHub startet oft etwas später)
+  workflow_dispatch:         # erlaubt manuelles Starten zum Testen
+
+concurrency:
+  group: verkaufs-waechter
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Browser-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-1.49.0
+
+      - name: Programme installieren
+        run: |
+          pip install playwright==1.49.0 requests
+          python -m playwright install --with-deps chromium
+
+      - name: Letzten Stand laden
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: stand-${{ github.run_id }}
+          restore-keys: stand-
+
+      - name: Verkäufe prüfen
+        run: python check_sales.py
+        env:
+          CLEA_EMAIL: ${{ secrets.CLEA_EMAIL }}
+          CLEA_PASSWORD: ${{ secrets.CLEA_PASSWORD }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Stand speichern
+        if: always() && hashFiles('state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: stand-${{ github.run_id }}-${{ github.run_attempt }}
